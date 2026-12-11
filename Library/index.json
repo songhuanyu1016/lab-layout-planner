@@ -355,5 +355,26 @@
         "h": 7.2
       }
     }
+  },
+  {
+    "file": "Zone2Table.comp.json",
+    "name": "Zone2Table",
+    "internal_name": "Zone2Table",
+    "category": "NEH",
+    "source": "Zone2Table.stp",
+    "sizes": {
+      "XY": {
+        "w": 312.2,
+        "h": 59.0
+      },
+      "XZ": {
+        "w": 312.2,
+        "h": 18.0
+      },
+      "YZ": {
+        "w": 59.0,
+        "h": 18.0
+      }
+    }
   }
 ]
