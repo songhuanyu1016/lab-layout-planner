@@ -15,6 +15,7 @@ rm -rf build dist LabLayoutPlanner.spec
 OCP_PATH=$(python3 -c "import OCP; import os; print(os.path.dirname(OCP.__file__))" 2>/dev/null || echo "")
 
 HIDDEN_IMPORTS="--hidden-import=cadquery --hidden-import=OCP --hidden-import=scipy.spatial"
+EXCLUDES="--exclude-module PyQt6 --exclude-module PySide6 --exclude-module PySide2 --exclude-module tkinter"
 
 # Build with PyInstaller
 pyinstaller \
@@ -24,6 +25,7 @@ pyinstaller \
     --clean \
     --add-data "Library:Library" \
     $HIDDEN_IMPORTS \
+    $EXCLUDES \
     --osx-bundle-identifier "io.github.lablayoutplanner" \
     --collect-all cadquery \
     --collect-all OCP \

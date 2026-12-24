@@ -252,6 +252,27 @@
     }
   },
   {
+    "file": "Basler.comp.json",
+    "name": "Basler",
+    "internal_name": "Basler ace GigE C-Mount v01",
+    "category": "Uncategorized",
+    "source": "Basler ace GigE C-Mount v01.STP",
+    "sizes": {
+      "XY": {
+        "w": 1.1,
+        "h": 1.1
+      },
+      "XZ": {
+        "w": 1.1,
+        "h": 2.4
+      },
+      "YZ": {
+        "w": 1.1,
+        "h": 2.4
+      }
+    }
+  },
+  {
     "file": "Carbide.comp.json",
     "name": "Carbide",
     "internal_name": "CB3 PM-03-0103",
@@ -353,6 +374,216 @@
       "YZ": {
         "w": 12.6,
         "h": 7.2
+      }
+    }
+  },
+  {
+    "file": "LMR1-Step.comp.json",
+    "name": "LMR1-Step",
+    "internal_name": "LMR1-Step",
+    "category": "Uncategorized",
+    "source": "LMR1-Step.step",
+    "sizes": {
+      "XY": {
+        "w": 1.2,
+        "h": 1.5
+      },
+      "XZ": {
+        "w": 1.2,
+        "h": 0.4
+      },
+      "YZ": {
+        "w": 1.5,
+        "h": 0.4
+      }
+    }
+  },
+  {
+    "file": "LMR2-Step.comp.json",
+    "name": "LMR2-Step",
+    "internal_name": "LMR2-Step",
+    "category": "Uncategorized",
+    "source": "LMR2-Step.step",
+    "sizes": {
+      "XY": {
+        "w": 2.2,
+        "h": 2.5
+      },
+      "XZ": {
+        "w": 2.2,
+        "h": 0.5
+      },
+      "YZ": {
+        "w": 2.5,
+        "h": 0.5
+      }
+    }
+  },
+  {
+    "file": "Newport-U100-A-LH-2K.comp.json",
+    "name": "Newport-U100-A-LH-2K",
+    "internal_name": "Newport-U100-A-LH-2K",
+    "category": "MountsNewport",
+    "source": "Newport-U100-A-LH-2K.stp",
+    "sizes": {
+      "XY": {
+        "w": 2.0,
+        "h": 2.2
+      },
+      "XZ": {
+        "w": 2.0,
+        "h": 2.2
+      },
+      "YZ": {
+        "w": 2.2,
+        "h": 2.2
+      }
+    }
+  },
+  {
+    "file": "Newport-U100-A2K.comp.json",
+    "name": "Newport-U100-A2K",
+    "internal_name": "Newport-U100-A2K",
+    "category": "MountsNewport",
+    "source": "Newport-U100-A2K.stp",
+    "sizes": {
+      "XY": {
+        "w": 2.2,
+        "h": 2.2
+      },
+      "XZ": {
+        "w": 2.2,
+        "h": 2.0
+      },
+      "YZ": {
+        "w": 2.2,
+        "h": 2.0
+      }
+    }
+  },
+  {
+    "file": "Newport-U200-A-LH.comp.json",
+    "name": "Newport-U200-A-LH",
+    "internal_name": "Newport-U200-A-LH",
+    "category": "MountsNewport",
+    "source": "Newport-U200-A-LH.stp",
+    "sizes": {
+      "XY": {
+        "w": 1.3,
+        "h": 2.8
+      },
+      "XZ": {
+        "w": 1.3,
+        "h": 2.8
+      },
+      "YZ": {
+        "w": 2.8,
+        "h": 2.8
+      }
+    }
+  },
+  {
+    "file": "Newport-U200-A.comp.json",
+    "name": "Newport-U200-A",
+    "internal_name": "Newport-U200-A",
+    "category": "MountsNewport",
+    "source": "Newport-U200-A.stp",
+    "sizes": {
+      "XY": {
+        "w": 2.8,
+        "h": 2.8
+      },
+      "XZ": {
+        "w": 2.8,
+        "h": 1.3
+      },
+      "YZ": {
+        "w": 2.8,
+        "h": 1.3
+      }
+    }
+  },
+  {
+    "file": "POLARIS-K1E2-Step.comp.json",
+    "name": "POLARIS-K1E2-Step",
+    "internal_name": "POLARIS-K1E2-Step",
+    "category": "Uncategorized",
+    "source": "POLARIS-K1E2-Step.step",
+    "sizes": {
+      "XY": {
+        "w": 1.9,
+        "h": 1.0
+      },
+      "XZ": {
+        "w": 1.9,
+        "h": 1.9
+      },
+      "YZ": {
+        "w": 1.0,
+        "h": 1.9
+      }
+    }
+  },
+  {
+    "file": "POLARIS-K1S5-Step.comp.json",
+    "name": "POLARIS-K1S5-Step",
+    "internal_name": "POLARIS-K1S5-Step",
+    "category": "Uncategorized",
+    "source": "POLARIS-K1S5-Step.step",
+    "sizes": {
+      "XY": {
+        "w": 1.9,
+        "h": 1.9
+      },
+      "XZ": {
+        "w": 1.9,
+        "h": 1.6
+      },
+      "YZ": {
+        "w": 1.9,
+        "h": 1.6
+      }
+    }
+  },
+  {
+    "file": "POLARIS-K2F3-Step.comp.json",
+    "name": "POLARIS-K2F3-Step",
+    "internal_name": "POLARIS-K2F3-Step",
+    "category": "Uncategorized",
+    "source": "POLARIS-K2F3-Step.step",
+    "sizes": {
+      "XY": {
+        "w": 2.8,
+        "h": 2.8
+      },
+      "XZ": {
+        "w": 2.8,
+        "h": 1.9
+      },
+      "YZ": {
+        "w": 2.8,
+        "h": 1.9
+      }
+    }
+  },
+  {
+    "file": "POLARIS-K50S4_M-Step.comp.json",
+    "name": "POLARIS-K50S4_M-Step",
+    "internal_name": "POLARIS-K50S4_M-Step",
+    "category": "Uncategorized",
+    "source": "POLARIS-K50S4_M-Step.step",
+    "sizes": {
+      "XY": {
+        "w": 2.8,
+        "h": 2.8
+      },
+      "XZ": {
+        "w": 2.8,
+        "h": 1.8
+      },
+      "YZ": {
+        "w": 2.8,
+        "h": 1.8
       }
     }
   },

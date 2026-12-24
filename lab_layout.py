@@ -13,7 +13,7 @@ from datetime import datetime
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QGraphicsScene, QGraphicsView,
     QGraphicsRectItem, QGraphicsPathItem, QGraphicsSimpleTextItem,
-    QGraphicsLineItem, QToolBar, QAction, QFileDialog, QDialog,
+    QGraphicsLineItem, QGraphicsEllipseItem, QToolBar, QAction, QFileDialog, QDialog,
     QFormLayout, QLineEdit, QDoubleSpinBox, QComboBox, QDialogButtonBox,
     QLabel, QStatusBar, QMenu, QMessageBox, QSpinBox, QHBoxLayout,
     QVBoxLayout, QWidget, QGroupBox, QListWidget, QListWidgetItem,
@@ -511,30 +511,50 @@ class RotateCommand(QUndoCommand):
         self._item.setRotation(self._old)
 
 
+def _item_name(item):
+    if hasattr(item, '_data') and hasattr(item._data, 'name'):
+        return item._data.name
+    if hasattr(item, '_name'):
+        return item._name or 'Beam'
+    return 'item'
+
+
 class AddItemCommand(QUndoCommand):
     def __init__(self, scene, item):
-        super().__init__(f"Add {item._data.name}")
+        super().__init__(f"Add {_item_name(item)}")
         self._scene = scene
         self._item = item
 
     def redo(self):
-        self._scene.addItem(self._item)
+        if isinstance(self._item, BeamPathItem):
+            self._item.add_to_scene(self._scene)
+        else:
+            self._scene.addItem(self._item)
 
     def undo(self):
-        self._scene.removeItem(self._item)
+        if isinstance(self._item, BeamPathItem):
+            self._item.remove_from_scene()
+        else:
+            self._scene.removeItem(self._item)
 
 
 class RemoveItemCommand(QUndoCommand):
     def __init__(self, scene, item):
-        super().__init__(f"Remove {item._data.name}")
+        super().__init__(f"Remove {_item_name(item)}")
         self._scene = scene
         self._item = item
 
     def redo(self):
-        self._scene.removeItem(self._item)
+        if isinstance(self._item, BeamPathItem):
+            self._item.remove_from_scene()
+        else:
+            self._scene.removeItem(self._item)
 
     def undo(self):
-        self._scene.addItem(self._item)
+        if isinstance(self._item, BeamPathItem):
+            self._item.add_to_scene(self._scene)
+        else:
+            self._scene.addItem(self._item)
 
 
 # ============================================================================
@@ -701,6 +721,223 @@ class DimensionItem(QGraphicsPathItem):
     def hoverLeaveEvent(self, event):
         self.setPen(QPen(QColor("#CC3333"), 0.5))
         super().hoverLeaveEvent(event)
+
+
+class BeamHandleItem(QGraphicsEllipseItem):
+    """Draggable endpoint handle for a beam path."""
+    RADIUS = 1.5
+
+    def __init__(self, pos, parent_beam):
+        r = self.RADIUS
+        super().__init__(-r, -r, r * 2, r * 2)
+        self._beam = parent_beam
+        self.setPos(pos)
+        self.setBrush(QBrush(QColor("#FF4444")))
+        self.setPen(QPen(QColor("#CC0000"), 0.3))
+        self.setFlag(self.ItemIsMovable, True)
+        self.setFlag(self.ItemSendsGeometryChanges, True)
+        self.setAcceptHoverEvents(True)
+        self.setCursor(Qt.SizeAllCursor)
+        self.setZValue(501)
+
+    def itemChange(self, change, value):
+        if change == self.ItemPositionHasChanged:
+            self._beam._rebuild()
+        return super().itemChange(change, value)
+
+    def hoverEnterEvent(self, event):
+        self.setBrush(QBrush(QColor("#FFAAAA")))
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        self.setBrush(QBrush(QColor("#FF4444")))
+        super().hoverLeaveEvent(event)
+
+
+class BeamPathItem(QGraphicsPathItem):
+    """A laser beam path with optional divergence (varying width)."""
+
+    def __init__(self, p1, p2, start_dia=0.24, end_dia=0.24,
+                 color="#FF0000", name=""):
+        super().__init__()
+        self._color = color
+        self._start_dia = start_dia  # in inches
+        self._end_dia = end_dia
+        self._name = name
+        self.setZValue(500)
+        self.setFlag(self.ItemIsSelectable, True)
+        self.setFlag(self.ItemIsMovable, False)
+        self.setAcceptHoverEvents(True)
+        # Keep at origin — path uses scene coordinates directly
+        self.setPos(0, 0)
+
+        self._h1 = BeamHandleItem(p1, self)
+        self._h2 = BeamHandleItem(p2, self)
+        self._h1.setVisible(False)
+        self._h2.setVisible(False)
+        self._rebuild()
+
+    def itemChange(self, change, value):
+        if change == self.ItemSelectedHasChanged:
+            self._h1.setVisible(bool(value))
+            self._h2.setVisible(bool(value))
+        return super().itemChange(change, value)
+
+    def add_to_scene(self, scene):
+        scene.addItem(self)
+        scene.addItem(self._h1)
+        scene.addItem(self._h2)
+        self._h1.setVisible(self.isSelected())
+        self._h2.setVisible(self.isSelected())
+
+    def remove_from_scene(self):
+        scene = self.scene()
+        if scene:
+            if self._h1.scene():
+                scene.removeItem(self._h1)
+            if self._h2.scene():
+                scene.removeItem(self._h2)
+            scene.removeItem(self)
+
+    def _rebuild(self):
+        p1 = self._h1.pos()
+        p2 = self._h2.pos()
+        dx = p2.x() - p1.x()
+        dy = p2.y() - p1.y()
+        length = math.sqrt(dx * dx + dy * dy)
+        if length < 0.01:
+            self.setPath(QPainterPath())
+            return
+
+        # Perpendicular unit vector
+        nx, ny = -dy / length, dx / length
+
+        r1 = self._start_dia / 2
+        r2 = self._end_dia / 2
+
+        # Build trapezoid polygon
+        path = QPainterPath()
+        path.moveTo(p1.x() + nx * r1, p1.y() + ny * r1)
+        path.lineTo(p2.x() + nx * r2, p2.y() + ny * r2)
+        path.lineTo(p2.x() - nx * r2, p2.y() - ny * r2)
+        path.lineTo(p1.x() - nx * r1, p1.y() - ny * r1)
+        path.closeSubpath()
+        self.setPath(path)
+
+        c = QColor(self._color)
+        c.setAlpha(100)
+        self.setBrush(QBrush(c))
+        self.setPen(QPen(QColor(self._color), 0.2, Qt.DashLine))
+
+    def get_beam_data(self):
+        p1 = self._h1.pos()
+        p2 = self._h2.pos()
+        return {"x1": p1.x(), "y1": p1.y(), "x2": p2.x(), "y2": p2.y(),
+                "start_dia": self._start_dia, "end_dia": self._end_dia,
+                "color": self._color, "name": self._name}
+
+    def contextMenuEvent(self, event):
+        menu = QMenu()
+        edit_act = menu.addAction("Edit Beam...")
+        reverse_act = menu.addAction("Reverse Direction")
+        color_act = menu.addAction("Change Color...")
+        menu.addSeparator()
+        delete_act = menu.addAction("Delete Beam")
+
+        action = menu.exec_(event.screenPos())
+        if action == edit_act:
+            self._edit_beam()
+        elif action == reverse_act:
+            p1, p2 = self._h2.pos(), self._h1.pos()
+            self._h1.setPos(p1)
+            self._h2.setPos(p2)
+            self._start_dia, self._end_dia = self._end_dia, self._start_dia
+            self._rebuild()
+        elif action == color_act:
+            c = QColorDialog.getColor(QColor(self._color), None, "Beam Color")
+            if c.isValid():
+                self._color = c.name()
+                self._rebuild()
+        elif action == delete_act:
+            self.remove_from_scene()
+
+    def _edit_beam(self):
+        dlg = BeamPathDialog(self._start_dia, self._end_dia,
+                             self._color, self._name)
+        if dlg.exec_() == QDialog.Accepted:
+            self._start_dia = dlg.start_dia()
+            self._end_dia = dlg.end_dia()
+            self._color = dlg.color()
+            self._name = dlg.beam_name()
+            self._rebuild()
+
+    def hoverEnterEvent(self, event):
+        self.setCursor(Qt.PointingHandCursor)
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event):
+        self.unsetCursor()
+        super().hoverLeaveEvent(event)
+
+
+class BeamPathDialog(QDialog):
+    """Dialog to create or edit a beam path."""
+    def __init__(self, start_dia=0.24, end_dia=0.24,
+                 color="#FF0000", name="", parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Beam Path")
+        self.setMinimumWidth(300)
+        layout = QFormLayout(self)
+
+        layout.addRow(QLabel("Diameters in mm (converted to inches on canvas)"))
+
+        self._start = QDoubleSpinBox()
+        self._start.setRange(0.1, 500)
+        self._start.setValue(start_dia / MM_TO_INCH)
+        self._start.setSuffix(" mm")
+        self._start.setDecimals(1)
+        layout.addRow("Start diameter:", self._start)
+
+        self._end = QDoubleSpinBox()
+        self._end.setRange(0.1, 500)
+        self._end.setValue(end_dia / MM_TO_INCH)
+        self._end.setSuffix(" mm")
+        self._end.setDecimals(1)
+        layout.addRow("End diameter:", self._end)
+
+        self._color_btn = QPushButton(color)
+        self._color_btn.setStyleSheet(f"background-color: {color}")
+        self._color_val = color
+        self._color_btn.clicked.connect(self._pick_color)
+        layout.addRow("Color:", self._color_btn)
+
+        self._name_edit = QLineEdit(name)
+        self._name_edit.setPlaceholderText("e.g. 1030nm pump")
+        layout.addRow("Name:", self._name_edit)
+
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(self.accept)
+        btns.rejected.connect(self.reject)
+        layout.addRow(btns)
+
+    def _pick_color(self):
+        c = QColorDialog.getColor(QColor(self._color_val), self)
+        if c.isValid():
+            self._color_val = c.name()
+            self._color_btn.setText(c.name())
+            self._color_btn.setStyleSheet(f"background-color: {c.name()}")
+
+    def start_dia(self):
+        return self._start.value() * MM_TO_INCH
+
+    def end_dia(self):
+        return self._end.value() * MM_TO_INCH
+
+    def color(self):
+        return self._color_val
+
+    def beam_name(self):
+        return self._name_edit.text()
 
 
 class ComponentItem(QGraphicsPathItem):
@@ -2122,14 +2359,16 @@ class LayerPanel(QDockWidget):
     def refresh(self):
         self._list.blockSignals(True)
         self._list.clear()
-        components = [it for it in self._scene.items()
-                      if isinstance(it, ComponentItem)]
-        # Sort by z-value descending (top layer first in list)
-        components.sort(key=lambda it: it.zValue(), reverse=True)
-        for comp in components:
-            name = comp._data.name
+        items = [it for it in self._scene.items()
+                 if isinstance(it, (ComponentItem, BeamPathItem))]
+        items.sort(key=lambda it: it.zValue(), reverse=True)
+        for obj in items:
+            if isinstance(obj, BeamPathItem):
+                name = f"Beam: {obj._name}" if obj._name else "Beam"
+            else:
+                name = obj._data.name
             item = QListWidgetItem(name)
-            item.setData(Qt.UserRole, id(comp))
+            item.setData(Qt.UserRole, id(obj))
             self._list.addItem(item)
         self._list.blockSignals(False)
 
@@ -2344,6 +2583,17 @@ class LabScene(QGraphicsScene):
     def get_all_components(self):
         return [it.get_data() for it in self.items() if isinstance(it, ComponentItem)]
 
+    def add_beam(self, data):
+        beam = BeamPathItem(
+            QPointF(data["x1"], data["y1"]), QPointF(data["x2"], data["y2"]),
+            data.get("start_dia", 0.24), data.get("end_dia", 0.24),
+            data.get("color", "#FF0000"), data.get("name", ""))
+        beam.add_to_scene(self)
+        return beam
+
+    def get_all_beams(self):
+        return [it.get_beam_data() for it in self.items() if isinstance(it, BeamPathItem)]
+
     def clear_tables(self):
         for it in list(self.items()):
             if isinstance(it, TableItem):
@@ -2382,6 +2632,9 @@ class LabView(QGraphicsView):
         self._set_distance_mode = False
         self._set_distance_item = None
         self._set_distance_p1 = None
+        self._beam_mode = False
+        self._beam_params = None
+        self._beam_start = None
         self._clipboard = []
         self.setMouseTracking(True)
         # Mac: enable trackpad gestures
@@ -2472,6 +2725,21 @@ class LabView(QGraphicsView):
             return
         super().mouseReleaseEvent(event)
 
+    def set_beam_mode(self, params):
+        """Enter beam placement mode with given parameters dict."""
+        self._beam_mode = True
+        self._beam_params = params
+        self._beam_start = None
+        self.setCursor(Qt.CrossCursor)
+        fc_sel = False
+
+    def _exit_beam_mode(self):
+        self._beam_mode = False
+        self._beam_params = None
+        self._beam_start = None
+        self._clear_preview()
+        self.unsetCursor()
+
     def set_measure_mode(self, on):
         self._measure_mode = on
         if on:
@@ -2501,6 +2769,14 @@ class LabView(QGraphicsView):
             self._measure_preview = self.scene().addLine(
                 QLineF(self._set_distance_p1, pos), pen)
             self._measure_preview.setZValue(999)
+        if self._beam_mode and self._beam_start is not None:
+            self._clear_preview()
+            c = QColor(self._beam_params.get("color", "#FF0000"))
+            c.setAlpha(150)
+            pen = QPen(c, self._beam_params.get("start_dia", 0.24))
+            self._measure_preview = self.scene().addLine(
+                QLineF(self._beam_start, pos), pen)
+            self._measure_preview.setZValue(999)
         super().mouseMoveEvent(event)
 
     def mousePressEvent(self, event):
@@ -2523,10 +2799,10 @@ class LabView(QGraphicsView):
             return
         # Left-click on empty area = pan canvas
         if (event.button() == Qt.LeftButton
-                and not self._measure_mode and not self._set_distance_mode):
-            # Check if clicking on a real component or table (not labels, dimensions, etc.)
+                and not self._measure_mode and not self._set_distance_mode
+                and not self._beam_mode):
             items = self.items(event.pos())
-            has_draggable = any(isinstance(it, (ComponentItem, TableItem))
+            has_draggable = any(isinstance(it, (ComponentItem, TableItem, BeamHandleItem, BeamPathItem))
                                 for it in items)
             if not has_draggable:
                 self._panning = True
@@ -2554,6 +2830,21 @@ class LabView(QGraphicsView):
                 self._set_distance_p1 = pos
             else:
                 self._finish_set_distance(pos)
+            return
+        if self._beam_mode and event.button() == Qt.LeftButton:
+            pos = self.mapToScene(event.pos())
+            if self._beam_start is None:
+                self._beam_start = pos
+            else:
+                p = self._beam_params
+                beam = BeamPathItem(
+                    self._beam_start, pos,
+                    p["start_dia"], p["end_dia"], p["color"], p["name"])
+                beam.add_to_scene(self.scene())
+                if hasattr(self.scene(), 'undo_stack'):
+                    self.scene().undo_stack.push(AddItemCommand(self.scene(), beam))
+                self._beam_start = None
+                self._clear_preview()
             return
         super().mousePressEvent(event)
 
@@ -2644,7 +2935,9 @@ class LabView(QGraphicsView):
 
         # Escape: cancel active mode or deselect
         if key == Qt.Key_Escape:
-            if self._set_distance_mode:
+            if self._beam_mode:
+                self._exit_beam_mode()
+            elif self._set_distance_mode:
                 self._set_distance_mode = False
                 self._set_distance_p1 = None
                 self._clear_preview()
@@ -3005,6 +3298,7 @@ class LabLayoutApp(QMainWindow):
         tb.addAction(self._pan_act)
 
         _tb("Measure", lambda: self._view.set_measure_mode(True), "Measure tool (M)")
+        _tb("Beam", self._start_beam, "Draw beam path (B)")
         tb.addSeparator()
         _tb("Export PNG", self._export_png, "Export as PNG (Ctrl+Shift+E)")
 
@@ -3050,6 +3344,8 @@ class LabLayoutApp(QMainWindow):
             if not comp.preview_png and comp.source_file:
                 comp.preview_png = self._find_preview_in_library(comp.source_file)
             self._scene.add_component(comp)
+        for bd in data.get("beams", []):
+            self._scene.add_beam(bd)
         self._current_file = path
         self._set_modified(False)
         self._view.zoom_to_fit()
@@ -3097,6 +3393,7 @@ class LabLayoutApp(QMainWindow):
             "saved": datetime.now().isoformat(),
             "tables": [t.to_dict() for t in self._scene.get_all_tables()],
             "components": [c.to_dict() for c in self._scene.get_all_components()],
+            "beams": self._scene.get_all_beams(),
         }
         with open(path, 'w') as f:
             json.dump(data, f, indent=2)
@@ -3222,6 +3519,18 @@ class LabLayoutApp(QMainWindow):
                 self._set_modified()
                 self._status.showMessage(
                     f'Loaded "{data.name}" ({w:.1f}" x {h:.1f}")', 3000)
+
+    def _start_beam(self):
+        dlg = BeamPathDialog()
+        if dlg.exec_() == QDialog.Accepted:
+            params = {
+                "start_dia": dlg.start_dia(),
+                "end_dia": dlg.end_dia(),
+                "color": dlg.color(),
+                "name": dlg.beam_name(),
+            }
+            self._view.set_beam_mode(params)
+            self._status.showMessage("Click start point, then end point. Escape to exit.", 5000)
 
     def _delete_selected(self):
         for it in list(self._scene.selectedItems()):

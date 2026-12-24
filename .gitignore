@@ -9,3 +9,5 @@ test*.comp.json
 STP files/
 build/
 dist/
+LabLayoutPlanner 2.spec
+Library/.category_*
