@@ -33,6 +33,13 @@ echo "[2/5] Installing dependencies ..."
 "$PY" -m pip install --upgrade pip >/dev/null
 "$PY" -m pip install -r requirements.txt pyinstaller matplotlib pillow
 
+# Fix PyQt5 plugin path for PyInstaller on CI runners
+QT_PLUGIN_PATH=$("$PY" -c "import PyQt5; import os; d=os.path.join(os.path.dirname(PyQt5.__file__),'Qt5','plugins'); print(d if os.path.isdir(d) else '')" 2>/dev/null)
+if [ -n "$QT_PLUGIN_PATH" ]; then
+    export QT_PLUGIN_PATH
+    echo "      Qt plugins: $QT_PLUGIN_PATH"
+fi
+
 echo "[3/5] Generating icon ..."
 "$PY" assets/make_icon.py
 

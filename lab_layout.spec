@@ -27,13 +27,24 @@ for pkg in ("cadquery", "OCP", "casadi"):
         pass
 
 # Ensure PyQt5 plugins are collected
+import os, importlib
 try:
     d, b, h = collect_all("PyQt5")
     datas += d
     binaries += b
     hiddenimports += h
 except Exception:
-    pass
+    # Fallback: manually locate PyQt5 and add its Qt plugins
+    try:
+        import PyQt5
+        qt_dir = os.path.dirname(PyQt5.__file__)
+        plugin_dir = os.path.join(qt_dir, "Qt5", "plugins")
+        if not os.path.isdir(plugin_dir):
+            plugin_dir = os.path.join(qt_dir, "Qt", "plugins")
+        if os.path.isdir(plugin_dir):
+            datas.append((plugin_dir, "PyQt5/Qt5/plugins"))
+    except Exception:
+        pass
 
 a = Analysis(
     ["lab_layout.py"],
