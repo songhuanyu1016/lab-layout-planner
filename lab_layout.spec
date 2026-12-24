@@ -18,10 +18,22 @@ hiddenimports = []
 
 # cadquery / OpenCascade (OCP) / casadi ship many native libraries and data files
 for pkg in ("cadquery", "OCP", "casadi"):
-    d, b, h = collect_all(pkg)
+    try:
+        d, b, h = collect_all(pkg)
+        datas += d
+        binaries += b
+        hiddenimports += h
+    except Exception:
+        pass
+
+# Ensure PyQt5 plugins are collected
+try:
+    d, b, h = collect_all("PyQt5")
     datas += d
     binaries += b
     hiddenimports += h
+except Exception:
+    pass
 
 a = Analysis(
     ["lab_layout.py"],
